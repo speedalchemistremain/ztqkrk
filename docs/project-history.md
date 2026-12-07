@@ -1,0 +1,302 @@
+# Project history
+
+A running record of what this project set out to do, every experiment it ran, what
+each one found, and how the goals and ideas changed as a result. Newest entries are
+added at the end of each section. Detailed numbers live in the linked result pages.
+
+## How the goals changed
+
+| Date | Goal | Why it changed |
+| --- | --- | --- |
+| 2026-10-02 | Learn to trade one stock from historical simulations with a reinforcement-learning agent (PPO, neural network) on 5-second bars, prove it honestly on held-out data, then graduate through paper trading to a small real-money canary. | Starting point. |
+| 2026-10-04 | Fix the data before training: the free 5-second data was too gappy to train on. | Readiness checks failed (see experiment 1). |
+| 2026-10-07 | Be able to trade now: a bot that paper-trades any chosen stocks every day with per-stock budgets, using simple rule strategies until a model qualifies. Real money stays locked behind research qualification and 30 paper sessions. | The owner wanted a working trading bot, not only a research platform. |
+| 2026-10-07 | Make the market-data and decision core fast: a C++20 engine bit-identical to the Python reference. | Speed matters for a trading bot, and C++ is the owner's strongest language. |
+| 2026-10-08 | Find a strategy that is profitable after costs; allow positions to be held overnight. | Every same-day rule lost money to trading costs; the owner approved overnight holds. |
+| 2026-10-08 | Profit is now the priority. Success is defined as beating simply holding the same stocks, after costs, on data the model never trained on. Next idea under design: train a neural network on a GPU (Kaggle), trying many strategies in parallel and combining them. | The owner wants the bot to make money, and a trained model has not yet had a fair chance on good data. |
+| 2026-10-08 | Build an ML day trader: a daily model picks which stocks to trade, a minute model times entries and exits, flat by the close; prediction models first, reinforcement learning as a second track; many variants trained in parallel on a free Kaggle GPU and combined. Universe grows to 69 symbols (adds DELL, NBIS, LRCX, LITE, SNDK, PLTR, CRWV, ADI, AMAT, ANET, CMI, STX, TSM, WDC, SPCX and the VLUE, PDBC, SCHD, VOO ETFs). A news-reading research agent is deferred. ([design](specs/2026-10-08-ml-daytrader-design.md)) | The owner wants a bot that trades like a day trader and learns from data; the overfitting demonstration set the bar: beat holding on unseen data. |
+| 2026-10-09 | Give the models information beyond prices: a news-reading research agent. Phase 1 matches pre-open headlines (Alpaca/Benzinga, 2016 onward) against fixed event patterns, with no language model, so no later knowledge leaks in; FinBERT sentiment may follow on a GPU. ([design](specs/2026-10-09-news-features-design.md)) | Price-only models found nothing; the owner chose news as the next information source and delegated decisions. |
+| 2026-11-13 | Career track: build market-data engineering in C++ at $0, apart from the trading research: an ITCH 5.0 feed handler and full-depth order book checked against a Python reference on a real day. ([design](specs/2026-11-13-itch-order-book-design.md)) | No strategy has qualified in experiments 1-22; the 2026-11-12 list of next options got no answer, so the agent planned its own recommendation, a data-engineering project that does not depend on a trading edge, and the owner approved that plan. It does not touch the paper bots or any strategy. |
+
+## Experiments
+
+| # | Date | Idea | What was done | Result | Decision |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 10-03 | Train the PPO agent on McDonald's (MCD) 5-second bars | Checked all 82 free IEX sessions before fitting | All 52 development days fail the 5-second continuity check (57,049 feed gaps) | Training blocked; free 5-second data unusable for MCD ([readiness](research-readiness-results.md)) |
+| 2 | 10-07 | Maybe busier stocks have clean enough free data | Suitability sweep over liquid stocks | Only very liquid names (NVDA, INTC, NFLX) passed, and only on some days | Free 5-second data is marginal even for the busiest stocks ([suitability](free-data-suitability-results.md)) |
+| 3 | 10-07 | How strong must a signal be to beat costs? | Compared typical price moves with round-trip costs at 5 s to 30 min | A predictor would need a correlation of 0.1-0.7 with future moves just to break even; realistic signals reach 0.02-0.05 | Short-horizon trading that crosses the spread is not plausibly profitable |
+| 4 | 10-07 | EMA crossover (a classic day-trader rule) | Replayed full days through the paper bot with quote-level fills | June 5: NVDA -1.97%, AAPL -2.87%, MSFT -5.19%. Oct 7: NVDA -2.00%, AAPL -2.02% on flat days; about 4-5 bp lost per round trip | Rule churns and pays the spread ([replay](replay-results.md)) |
+| 5 | 10-07 | Thin IEX books show fake prices | Added a maximum-spread guard for entries | MSFT June 5 loss cut from 5.19% to 2.22% | Kept as a default safety rule |
+| 6 | 10-08 | Intraday momentum (first half hour predicts last half hour; published 2018) | Pre-registered; 46 stocks, 2 years of 1-minute bars | Development -4.42 bp per trade, holdout -7.50 bp after costs | Fails ([results](intraday-momentum-results.md)) |
+| 7 | 10-08 | Hold overnight instead (most stock returns come overnight) | Pre-registered; 2 years, costs at the quoted spread | Holdout +9.09 bp per night before costs, +0.37 after | Fails: the effect is about the size of the cost ([results](multiday-results.md)) |
+| 8 | 10-08 | Weekly reversal (last week's losers rebound) | Pre-registered; same data | Beat the universe by +0.84 bp/week (development) and +25 bp/week (holdout), but the uncertainty is about ±115 bp | Fails: one year cannot tell ([results](multiday-results.md)) |
+| 9 | 10-08 | Overnight drift through auction orders (no spread) | Pre-registered; 2,201 nights of untouched 2016-2024 daily data | +5.88 bp per night before costs (clearly above zero, ETFs too); +1.43 after about 4 bp of assumed costs, not clearly above zero | Fails narrowly; real auction costs are the open question ([results](overnight-auction-results.md)) |
+| 10 | 10-08 | Run the bot on the real paper account | Three intraday sessions, NVDA and AAPL | 185 round trips, about +$0.92; five bugs found and fixed the same day | Plumbing proven; paper fills look more generous than the project's simulator ([paper](paper-acceptance-results.md)) |
+| 11 | 10-08 | Overnight drift, forward on paper | Started a daily paper run on 10 stocks x $500 | First entries filled; three auction orders expired (paper broker behavior), fixed to market-on-close | Running; collects a forward track record |
+| 12 | 10-08 | "Train the neural network until it stops losing money" | Trained three 2-layer networks (256 units) to maximize profit after a generous 1 bp cost, using 20 lagged returns plus candle body and gap features; first on coin-flip prices with no pattern, then on real daily bars of 46 stocks (train 2016-2021, test 2022-2024) ([script](https://github.com/dpologdvinity/intraday-trading-engine/blob/master/scripts/overfitting_demo.py)) | Coin flips: training profit +5,218% (sum of per-period returns), fresh coin flips -50%. Real stocks: training +549% against +120% for holding; test years +5.4% (three combined: +9.6%) against +24.6% for holding | Training profit says nothing about the future: the network memorizes noise. Any model must be judged on untouched data against holding |
+| 13 | 10-08 | ML day trader, first run on real data (data: 69 symbols, 67.0 million minute bars 2016-2026, 1.6 GB) | Built the ML pipeline (download, causal daily and minute features, fill simulator, LightGBM and networks, search, Kaggle packaging); smoke-ran 4 variants on 14 stocks, validation 2023-2024 | The daily return model found nothing (validation correlation -0.015, one tree), so it never cleared costs. Ranked without the cost gate: holding the top-3 return picks from the open made +15.0% (+3.2 bp per trade; with a one-tree model the picks mostly reflect how ties sort, not skill), range picks -19.9%, the CNN minute model -0.1% to -10.1%; holding the same 14 stocks made +81.4% | Plumbing works; no variant is close to holding. The full 84-variant search on all 68 stocks runs on a Kaggle GPU next ([design](specs/2026-10-08-ml-daytrader-design.md)) |
+| 14 | 10-09 | ML day trader, full search | 84 variants (trees and networks for daily picks; CNN, GRU and transformer minute models; two horizons) trained on 2016-2022 on a Kaggle T4 GPU, scored on 2023-2024 against holding the same 68 symbols | Best +13.6% vs +97.2% for holding (about +4 bp per trade, -33.5% at 3x costs; deflated Sharpe 0.03); 36 variants never traded because the minute models never predicted a gain above cost; frequent minute trading lost | Fails validation; no variant frozen, the test years stay unseen ([results](ml-daytrader-results.md)) |
+| 15 | 10-09 | Day-trade pre-open analyst upgrades | Training-years diagnostic (2016-2022): focused upgrade days moved +10.4 bp open to close (se 3.7, 3,360 days); rule pre-registered, then validated on 2023-2024 with the ML fill simulator | 1,532 trades, +4.7 bp net per trade, 95% interval -8.1 to +17.9 (dates resampled); -6.7 bp at 3x costs; five-slot portfolio +13.0% vs holding +97.2% | Fails; test years unused ([results](analyst-upgrade-results.md)) |
+| 16 | 10-09 | ML day trader with news features | 16 variants: the daily models with nine pre-open news features from 335,339 headlines (2016-2026), held from the open or timed by the GRU; Kaggle T4; trials 85-100 | Best +47.8% (+9.9 bp per trade, Sharpe 0.97) vs +13.6% without news and +97.2% for holding (Sharpe 2.04); edge vs holding -5.3 bp/day (-17.0 to +6.2); -19.1% at 3x costs; deflated Sharpe 0.12 | First sign of learning beyond prices, but fails; no variant frozen ([results](ml-daytrader-results.md)) |
+| 17 | 10-09 | FinBERT sentiment on the news | Scored 335,339 headlines with ProsusAI/finbert (2019) on a Kaggle GPU; added sentiment to the news features; 8 variants, trials 101-108 | Best +42.6% (+7.9 bp per trade, Sharpe 1.00) vs holding +97.2%; edge -6.3 bp/day (-16.7 to +3.9); a gated trees variant made +55.7 bp per trade on 112 trades and stayed positive at 3x costs | Fails; no gain over plain news; the 112-trade variant is a lead for fresh data, not a result ([results](ml-daytrader-results.md)) |
+| 18 | 10-09 | Overnight drift forward run, first night; switch to news picks | Sold the seven overnight positions at the open; stopped the run; started `news-picks` on paper with the frozen experiment-16 variant (68 symbols x $1,000, top three a day) | One night: -$0.98 (-2.9 bp per trade); one night says nothing about an edge | The overnight test is stopped (its backtest already failed after costs); the news model gets a forward record on unseen days from 2026-10-12 ([paper](paper-acceptance-results.md)) |
+| 19 | 10-25 | Hold for weeks or months, so costs matter less | Pre-registered two rules on daily bars of the 68 symbols: twelve-month momentum (top 10, monthly) and analyst-upgrade drift (hold 20 sessions); development 2016-2022, holdout 2023-2024 | Momentum beat the same symbols by +61 bp a month (development) and +75 bp (holdout, interval -100 to +277); analyst drift +24 and +52 bp per trade (holdout interval -28 to +140); both survive 3x costs | Both fail the pre-registered bar; first ideas that point the right way in both periods. Test years unused ([results](longer-horizons-results.md)) |
+| 20 | 11-06 | Forward-test momentum on paper | Built a monthly momentum runner (top 10 of 68 by the pre-registered 12-1 rule, parity-tested against the backtest) on a second paper account, 68 x $1,400 | November choice: SNDK, LITE, MU, STX, DELL, WDC, INTC, AMD, AMAT, LRCX | Running; a forward record needs years of months to tell an edge from luck |
+| 21 | 11-12 | Reinforcement learning, given a serious try | Pre-registered 16 PPO configurations on GPU-vectorized environments: intraday (5-minute decisions, flat nightly) and daily (2-20 session holds), three seeds each, about 26 Kaggle GPU hours | Daily track: all eight made money (best +51.9%, Sharpe 1.93, +43.1% at 3x costs) and beat random timing; intraday at best +4.5%; holding +97.2% (Sharpe 2.04); best edge -5.6 bp/day (-13.6 to +2.4), deflated Sharpe 0.54, PBO 0.23 | Fails; the closest any strategy has come. Test years unused ([results](ml-daytrader-results.md)) |
+| 22 | 11-12 | Post-earnings drift, held five sessions | Pre-registered two rules on the 60 stocks, with announcement times from free SEC EDGAR 8-K Item 2.02 filings (2,072 events) and consensus beats from 1,682 matched Benzinga EPS headlines; amended before any evaluation after a code review; development 2016-2022, holdout 2023-2024 | Consensus beats: -19 bp per trade (development), -0.3 bp (holdout); announcement-return proxy: +15 and +44 bp (holdout interval -18 to +104), survives 3x costs; misses fell 109 bp in development (not tradable long-only) | Both fail; beats show no drift, as the prior (Martineau 2022) predicted; the proxy points the right way like experiment 19. Test years unused ([results](earnings-drift-results.md)) |
+| 23 | 11-13 | ITCH order book on a real day (an engineering exercise, not a strategy) | Built a C++20 ITCH 5.0 parser, full-depth order book and feed handler, a Python reference with pybind bindings, a pinned-core benchmark and a replay tool; replayed Nasdaq's free 2019-01-30 sample (368,366,634 messages) on one core of the shared WSL2 laptop; goals were set before measuring | Message count matches the published count; unknown refs, duplicate refs, overfills, malformed all 0; 37 full-book validations passed; C++ and Python books identical on the first 5M and 50M messages. Parse only 18.0-21.5 ns per message (goal 25: met); parse plus book 320.7-444.4 ns (goal 120: **not met**); both are medians of three runs, one range over two bench runs; peak RSS 173,616 kB (goal 1 GiB: met). Large run-to-run variance; some major page faults inside timed spans | Reported as measured; profiling where the book time goes is the next opportunity, not done ([results](performance-results.md#nasdaq-itch-50-order-book-november-13-2026)) |
+
+Related evidence from the owner's other project, candlebench: 20 classic candlestick
+patterns on 50 stocks (about 80,000 trades) showed no edge over random entry, even
+before costs.
+
+## What has been learned
+
+- Trading costs decide everything at short horizons. Every same-day rule tested lost
+  roughly its round-trip cost.
+- The overnight effect is the one measurable edge so far, and it is about as large as
+  the cost of trading it.
+- Longer holds help but have not been enough. Rules that hold for days to months
+  (experiments 19 and 22) point the right way after costs, but two holdout years are
+  too few to tell their effects from luck.
+- Simply holding the stocks earned more than any strategy tested, because it pays no
+  trading costs. Any strategy must beat that, on data it never saw.
+- Live paper trading finds bugs that tests miss: in the first session, an opening
+  burst, cent rounding, REST latency and auction-order handling.
+
+## 2026-12-07: paper bots down for weeks (news-picks and momentum)
+
+**Problem.** The forward records showed "bot not running" for every market day from
+2026-11-24 to 2026-12-04, and `momentum` had never completed a session. Three causes:
+
+1. **`.venv` was missing from the checkout.** The cron watchdog and `@reboot` entries
+   ran `.venv/bin/python` and failed with `nice: '.venv/bin/python': No such file or
+   directory`, so nothing restarted. Fix: `uv venv --python 3.12 .venv`, then
+   `uv pip install --index-strategy unsafe-best-match -r requirements-train.txt` (the
+   PyTorch CPU index lacks some pinned versions, so the default strategy fails) and
+   `uv pip install --no-deps -e .`.
+2. **news-picks stopped on `broker cash mismatch` (2026-11-18) and re-stopped on every
+   restart.** Alpaca booked three fee rows for 11-16 and 11-17 (-0.01, -0.01, -0.07,
+   sum -0.09) while cash fell -0.08, because the broker rounds each row. With no fills
+   since the last cash anchor the tolerance was zero, so `_book_income` rejected the
+   fees. Fix: `PortfolioBroker._book_income` allows one cent of rounding per fee row
+   (regression test `test_fee_rows_that_round_differently_from_the_cash_change_are_still_booked`).
+3. **momentum stops on `broker inventory mismatch: SNDK` (open).** Its ledger holds 1.55
+   SNDK while the second paper account holds 12.38 (and nine other stocks). The ledger
+   and the broker have diverged; this is not rounding. The run stays down until the
+   owner decides: liquidate the second account and start `momentum` fresh (loses its
+   state), or reconstruct the ledger from broker fills.
+
+**Result.** news-picks restarted on the fixed code. Momentum has no completed session.
+**Lesson.** The watchdog only checks that the process exists; it cannot tell a missing
+interpreter or a latched stop from a healthy run. A check on the run's last-heartbeat
+or the `.out` tail would catch both.
+
+## 2026-12-21: momentum "zero fills" and the SNDK restart loop
+
+**Problem.** The momentum forward record showed picks on 2026-12-09 and nothing after,
+which read as zero fills. **Idea.** Find out whether entries fail. **Method.** Read the
+journals, `.state/trade/momentum` and the watchdog log without touching the live bot.
+**Result.**
+
+1. **Entries worked; the report did not show them.** Ten entry orders (all allowed) were
+   placed on 12-09 and filled (MU on the next day, its first limit was passed). The
+   ledger holds all ten and the equity rows mark them. `scripts/paper_report.py` listed
+   only completed round trips, and a hold-the-month book has none. It now prints an
+   "Open positions" table (entry date, sessions in position, quantity, entry, last,
+   unrealised percent first, then dollars), and the session table marks days with buys
+   as `open`.
+2. **The November book died of an unhandled stock split.** SNDK split while the run held
+   1.547708 shares (bought 11-06 at 869.47). The broker then showed 12.38, eight times
+   the ledger, and `PortfolioBroker.reconcile` compared quantities exactly, so the run
+   stopped on 12-01 (`reconcile retry: broker inventory mismatch: SNDK`) and each of
+   about 250 watchdog restarts to 12-08 failed on the same line. The `must be flat`
+   and `budgets exceed` errors that follow in `tmp/momentum.out` came from 12-08, after
+   the old state was set aside and the account was being liquidated: the fresh-start
+   checks working as designed (a fresh run needs a flat account and enough settled cash).
+3. **Fix.** `PortfolioBroker` now books a split instead of stopping, but only when the
+   broker quantity is an exact ratio of whole numbers up to 100 of the ledger quantity,
+   the broker has posted a new `SPLIT` activity for the stock (activities already in the
+   account when the run started do not count) and no order is in flight. The ledger
+   quantity and entry price scale, cost basis and equity do not change, and the split is
+   saved with its activity id. Any other quantity disagreement still stops the run.
+
+**Decision.** Splits are handled; other corporate actions stay manual. **Limitation.**
+The `SPLIT` activity layout was not seen on a real paper account, so the check relies
+only on its symbol and id; if Alpaca reports splits differently the run still stops
+for review, as before. The bot restarted at 05:13 ET on 12-21 is healthy (one process,
+state saved), but it runs the code before this fix until it is restarted.
+
+## 2026-12-21: idea harness + ledger created; first row
+
+**Idea.** Make every new daily-bar idea cheap to test and impossible to forget, so
+multiple-testing corrections stay honest. **Method.** `scripts/try_idea.py` runs a
+registered signal through `hft.ideas` (shared half-spread plus 1 bp slippage costs,
+entry-day block bootstrap, deflated Sharpe) and with `--record` appends a row to
+`docs/research/idea-ledger.md`; trials are 124 prior variants plus ledger rows plus one.
+The test split is refused. **First row.** 12-1 momentum, top 10 of 68, 21-session hold,
+development years: the mean 21-session hold return of the names entered each day was
++189.4 bp after costs (98.75% interval +30.9 to +352.3), +174.7 bp at 3x costs and
++40.8 bp over the equal-weight benchmark, with a deflated Sharpe of 0.36 at 125 trials,
+so the interval gate passes but the deflated Sharpe is weak. Costs use split-adjusted
+prices, so the half-cent floor overstates them for names that later split (NVDA early
+in 2016 pays over 60 bp per side instead of about 1.6 bp); the bias is pessimistic.
+**Decision.** Development evidence only. The same rule's 2023-2024 holdout was already
+observed in experiment 19, so a holdout run of it is not a fresh test.
+
+## 2026-12-21: drawdown recovery study and derived multi-day guard limit
+
+**Idea.** Derive the multi-day drawdown stop from data: how far below its peak can a
+curve fall before regaining the peak within 60 sessions becomes less likely than not.
+**Method.** [Pre-registered](specs/2026-12-21-recovery-study-preregistration.md) before
+the first run. `scripts/recovery_study.py` builds three no-cost open-to-open equity
+curves on the development years (equal-weight universe, 12-1 momentum top 10 rebalanced
+every 21 sessions, and the five lowest half-spread names as a proxy for the fallback
+basket), counts drawdown episodes per depth from 2% to 20% and how many regained the
+peak within 20, 60 and 120 sessions. **Result.** Derived limits: equal-weight universe
+10%, momentum top 10 8%, fallback proxy 16% (maximum drawdowns 34.5%, 33.8%, 36.8%).
+Deep rows rest on 3 to 9 episodes. **Decision.** The limits are inputs for the
+multi-day guard; the daily 2% halt and the intraday 5% latch are unchanged. Results in
+[docs/recovery-study-results.md](recovery-study-results.md).
+
+## 2026-12-21: portfolio backtest, development dry run
+
+**Idea.** Blend a monthly momentum sleeve with a trend-filtered, lowest-spread fallback
+basket through an evidence-based allocator, and test the combination before it goes near
+paper money. **Method.** `scripts/portfolio_backtest.py` runs the nested walk-forward
+backtester (`hft/portfolio/backtest.py`) on 68 symbols, bars 2016-01-04 to 2022-12-30,
+open-to-open with half-spread plus 1 bp slippage per side, at 1x and 3x costs (the 3x run
+reprices the same decisions; transfers between sleeves are cost-free). Success rule: at
+1x costs at least 20 positive calendar months over 2021-2022, a positive 2022 and a
+deflated Sharpe above 0.5 (126 trials: 124 prior variants, the ledger row and the
+sleeve), and the 3x-cost run must have a positive total return. The momentum sleeve
+claims 67 bp gross per round trip: experiment 19's development-years +61 bp a month net
+excess plus that study's mean round trip of 6 bp. **Result.** FAIL: the 1x criteria
+fail; the 3x run is positive. Total return 2021-2022 +1.3%
+at 1x and +1.1% at 3x, against +12.8% for holding the same symbols and +0.5% for the
+fallback alone; 10 of 24 months positive; 2022 -21.7%; maximum drawdown 25.0%; deflated
+Sharpe 0.01. The 2022 loss is mostly the fallback itself: it held its five names through
+January to March and April before the 200-session trend filter turned to cash (fallback
+-22.6% in 2022, momentum sleeve -3.9%). The allocator stayed on the 5% probation weight
+for momentum. Costs use split-adjusted prices, so the half-cent floor is overstated for
+names that later split, and the edge gate blocks NVDA from January 2016 to May 2017; the
+bias is pessimistic and a repository-wide move to unadjusted cost prices is a follow-up.
+**Decision.** Holdout run deferred to plan 2; it is spent once per frozen sleeve set and
+the fallback rule is not tuned on this result. That holdout is not fresh for the
+momentum sleeve: experiment 19 already evaluated the same rule on 2023-2024, so it is a
+fresh test only of the fallback and the allocator. Results in
+[docs/portfolio-backtest-results.md](portfolio-backtest-results.md). **Next.** Plan 3
+must require a probability of backtest overfitting (PBO) estimate before paper funding,
+because a missing PBO currently counts as a pass. It also adds shadow tracking
+(defunded sleeves evaluated on paper prices without capital) before paper evidence
+reaches the allocator: the defund rule reduces to a negative 40-session mean, and a
+sleeve at weight 0 builds no paper record, so it could never recover.
+
+## 2026-12-21: sleeve search, development results
+
+**Idea.** Train cost-aware LightGBM models that trade the 68-name universe either intraday
+(open to close) or overnight (close to next open) and beat holding the same names after
+costs. **Method.** [Pre-registered](specs/2026-12-22-sleeve-search-preregistration.md)
+before the run: 36 variants (horizon x margin multiple x names per day x LightGBM
+parameters), yearly walk-forward refits validated on 2019-2022 with a 21-session embargo,
+development years only. A variant passes with a mean daily difference to holding above 0, a
+positive validation-year return at 3x costs in every fold and a deflated Sharpe above 0.5
+(161 trials); a freeze also needs a probability of backtest overfitting (PBO) below 0.5.
+**Result.** FAIL: no variant passed. All 36 trail holding (best intraday -2.28 bp/day,
+best overnight -1.41 bp/day), none is positive at 3x in all four years, the best deflated
+Sharpe is 0.08, and the PBO of the grid is 0.34. The best overnight variant earned +46.5%
+in 2020 against +29.0% for holding but -1.3% in 2021 against +31.3%. The portfolio dry
+run with that variant as a series sleeve also fails: +0.6% total return at 1x costs over
+2021-2022 against +1.3% without it, 11 of 24 months positive, 2022 at -21.1%. A review
+found that the first version booked each series value on the row of its own date, before
+it was realised; the backtester now books it on the next row, and these are the corrected
+numbers (the first version showed +0.7%). The
+pre-registration described the 3x run as not re-choosing trades; the code does re-choose
+them at the 3x margin, and the results doc records that deviation. **Decision.** No sleeve
+is frozen; the one-time holdout script runs once, and only on a frozen set, so it has
+nothing to run now. It now records its run in `.state/sleeve-holdout.json` before reading
+any holdout bar. Results in [docs/sleeve-search-results.md](sleeve-search-results.md). **Next.** Any
+further search needs its own pre-registration and counts the 36 new trials.
+
+
+2026-12-21 (same day): the one-time sleeve holdout script (`scripts/sleeve_holdout.py`) is built and guarded; on the real artifacts it found the frozen set empty and spent nothing, so the 2023-2024 holdout is still unread for these sleeves. `run_grid` now also withholds a freeze when the grid PBO is 0.5 or higher, as registered.
+
+## 2026-12-21: corrected-cost re-run (issue #21)
+
+**Idea.** Every per-share cost (the half-cent spread floor and the $0.005 auction fee)
+had been measured on split- and dividend-adjusted prices, which overstates it in basis
+points for names that later split (NVDA in 2016: about $0.78 adjusted, about $32 traded).
+**Method.** Unadjusted daily bars (`data/ml/1DayRaw`) give a per-session factor (raw
+close over adjusted close); every cost site now uses the traded price, and the overnight
+exit uses the next session's factor. The same 36-variant sleeve grid, folds, pass rule and
+freeze rule were [pre-registered](specs/2026-12-22-corrected-costs-rerun-preregistration.md)
+(commit 5a743b2, 198 trials) and rerun into a new output directory; the old results stay
+as the record. **Result.** FAIL again. No variant passes: the best intraday variant is
+-0.54 bp/day against holding (first run -2.28), the best overnight -2.22 bp/day (first
+-1.41), none is positive at 3x in all four years, the best deflated Sharpe is 0.05, and
+the PBO rose from 0.34 to 0.71, so a freeze would be blocked. The two old best variants
+now rank 17th and 10th of 36. The momentum row moved from +189.4 to +190.3 bp per
+21-session hold (deflated Sharpe 0.36 to 0.33, 162 trials). The portfolio dry run without
+a series sleeve is unchanged at +1.3% (10 of 24 months, 2022 -21.7%); with the new best
+variant as a series sleeve it is +1.4% (was +0.6% with the old best). No raw-factor
+fallbacks were needed on any development session. **Decision.** Nothing is frozen and the
+holdout stays unspent. The earlier ML search, RL search and analyst-upgrade results used
+the adjusted-price floor and were not rerun. The pre-registration and plan file names
+carry 2026-12-22; both were committed, and the run made, on 2026-12-21. Review follow-up
+the same day: the minute bars (`1Min`, downloaded 2026-10-08, never re-adjusted) are not
+on the refreshed `1Day` basis. The branch review found SNDK about 8x apart after its
+2026-11-20 split; a development-years check (through 2022, so SNDK is not in it) found
+PDBC 62% apart and 25 of 65 symbols over 0.5%, most of them dividend payers. The minute
+pipelines now take the cost factor against the minute series itself and warn per symbol
+on a mismatch.
+
+## 2026-12-21: idea loop, first cycle (plan 4)
+
+**Idea.** Let a budgeted loop try untried daily-bar specs from pre-registered parameter
+spaces, so the search is wider than hand-picked ideas and every attempt still counts in the
+deflated Sharpe ratio. **Method.** Five new signal families (dual_momentum, breakout,
+low_vol, turn_of_month, regime) with declared spaces
+([pre-registration](specs/2026-12-22-idea-loop-signals-preregistration.md)), a ledger-driven
+proposer and `scripts/idea_loop.py`: 3 cycles, 12 proposals per cycle, 1200 s, seed 1, on
+cores 0-3 and 6-9, development years 2016-2022 only. The agent steps are in the
+`idea-loop` skill and the run rules in the [playbook](research/loop-playbook.md).
+**Result.** 36 ideas ran and 19 passed the absolute rule, 2 of them only as market beta
+(excess over equal-weight holding of 0 bp or less). The best row, momentum with lookback
+126, skip 21, top 5 and a 21-session hold, earned +326.6 bp per trade (lower interval end
++135.9 bp, +313.5 bp at 3x costs, +167.2 bp excess) with a deflated Sharpe of 0.67 at about
+214 trials. The top rows are near-duplicates (regime-wrapped variants sharing an inner
+signal). **Decision.** Nothing meets the 0.9 funding bar and nothing is frozen; the holdout
+is unspent. Passes are development-sample research results. The 36 loop rows and the report
+carry the UTC date 2026-12-22 for a run made on the evening of 2026-12-21 New York time;
+the ledger is append-only, so they stay. `earnings_drift` is deferred (the signal interface
+has no filing dates). Results in [docs/idea-loop-results.md](idea-loop-results.md).
+**Limitation.** The universe is today's 68 names, so results on it are likely inflated by
+survivorship. **Review fixes.** Plain holding (`always`) with a 21-session hold passes the
+same absolute rule (+165.0 bp per trade, lower end +44.0 bp, DSR 0.44 at 234 trials), so
+reports now carry a holding reference that is not a trial. The search policy changed after
+this cycle (c6e4333, e6024e7): seeds and the first report table rank by Sharpe ratio among
+positive-excess rows, the random third draws a family first, and `--families` restricts a
+run. The first cycle's rows came from the earlier policy.
+**Next.** Pre-register and add one new family per session; stop after two cycles with no
+pass that has positive excess.
+
+## 2026-12-21: refreshed Kaggle package and bounded RL re-run under traded-price costs (plan 4)
+
+**Idea.** The RL search of 2026-11-12 priced the half-cent tick floor on adjusted prices.
+Re-train the best configurations with the floor at the traded price and see whether the
+verdict changes. **Method.** Pre-registered first
+([spec](specs/2026-12-22-rl-rerun-preregistration.md), commit 59cbf99): four
+configurations (`B-conv-rich-dsr`, `B-conv-rich-log`, `B-gru-rich-dsr`, `A-conv-rich-dsr`),
+3 seeds, unchanged pass rule, 238 trials, 9-hour cap. 2023 to 2024 is the already-spent RL
+holdout, so this is a re-observation and not fresh evidence. The data package was rebuilt
+from the complete `data/ml` (1.7 GB, fingerprint c16d22548496, with `1DayRaw` and the
+re-downloaded `1Min`) and uploaded as new versions of the two private Kaggle datasets
+(data version 4, code version 5). Packaging now leaves `.env`, `.state/`, `logs/` and
+`tmp/` out of the data zip and its manifest. Kernel `kaitlynbassford/hft-rl-rawfloor` was
+pushed on a T4 GPU at 2026-12-21 20:05 ET and was running 4 minutes later. **Result.**
+Pending. The original per-configuration times predict about 6.7 hours, so collect after
+about 03:00 ET on 2026-12-22 with `scripts/collect_kaggle.sh --trials 238 --expected 4
+kaitlynbassford/hft-rl-rawfloor`. Issue #28 check: with `1Min` re-downloaded, the median
+gap between minute and daily closes over 2016 to 2022 is at most 0.042% for every symbol
+(PDBC 0.037%, COST 0.007%, PFE 0%), far below the 0.5% tolerance. **Decision.** Wait for
+the kernel; any verdict is a cost-handling result, not grounds to spend the test years.

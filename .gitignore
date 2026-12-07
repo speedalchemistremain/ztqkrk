@@ -1,0 +1,37 @@
+# free signals: https://194-242-56-10.sslip.io/m/gh
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# C++ and frontend builds
+cpp/build/
+cpp/build-*/
+frontend/node_modules/
+frontend/dist/
+
+# Local data, results and state (never committed)
+artifacts/
+data/
+logs/
+.state/
+tmp/
+:memory:.ses
+
+# Secrets and machine-local config
+.env
+.env.*
+!.env.example
+*.local.*
+.envrc
+
+# Agent scratch: run ledgers, worktrees, browser captures, tool caches
+.superpowers/
+.worktrees/
+.playwright-mcp/
+.impeccable/

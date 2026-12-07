@@ -1,0 +1,5 @@
+# 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+# Optional subset of the immutable bundle contract; use matching capital at training.
+capital = 500.0
+bar_seconds = 5
+latency_ms = 75

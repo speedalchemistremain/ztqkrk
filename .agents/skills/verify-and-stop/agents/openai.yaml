@@ -1,0 +1,5 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+interface:
+  display_name: "Verify and Stop"
+  short_description: "Run relevant proof then stop cleanly"
+  default_prompt: "Use $verify-and-stop to prove acceptance criteria without adding scope."
